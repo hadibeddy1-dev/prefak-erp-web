@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PREFAK WEB — Gestion Logistique</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="app-layout">
+
+    <!-- ===== SIDEBAR ===== -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <img src="assets/icon.png" class="sidebar-logo">
+            <h1 class="sidebar-title">PREFAK</h1>
+        </div>
+        
+        <div class="sidebar-section-label">Logistique</div>
+        <ul class="sidebar-nav">
+            <li class="nav-item active" data-page="dashboard"><span class="nav-icon">📊</span> Tableau de bord</li>
+            <li class="nav-item" data-page="inventory"><span class="nav-icon">📦</span> Inventaire</li>
+            <li class="nav-item" data-page="production"><span class="nav-icon">🏗️</span> Production</li>
+            <li class="nav-item" data-page="history"><span class="nav-icon">🕒</span> Historique Stock</li>
+        </ul>
+
+        <div class="sidebar-section-label">Commercial</div>
+        <ul class="sidebar-nav">
+            <li class="nav-item" data-page="clients"><span class="nav-icon">👥</span> Clients</li>
+            <li class="nav-item" data-page="sales"><span class="nav-icon">💰</span> Ventes</li>
+            <li class="nav-item" data-page="expenses"><span class="nav-icon">💸</span> Dépenses</li>
+        </ul>
+
+        <div class="sidebar-section-label">Analyse</div>
+        <ul class="sidebar-nav">
+            <li class="nav-item" data-page="analytics"><span class="nav-icon">📈</span> Analyses</li>
+        </ul>
+
+        <div class="sidebar-section-label">Administration</div>
+        <ul class="sidebar-nav">
+            <li class="nav-item" data-page="settings"><span class="nav-icon">⚙️</span> Paramètres</li>
+        </ul>
+
+        <div style="padding: 20px;">
+            <button class="btn btn-primary" style="width:100%; justify-content:center; gap:8px;" onclick="startScanner()">
+                <span>📷</span> Scanner QR
+            </button>
+        </div>
+
+        <div class="sidebar-footer">© 2026 PREFAK Logistics</div>
+    </nav>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <main class="main-content">
+        <header class="top-bar">
+            <h2 id="page-title">Tableau de bord</h2>
+            <div id="current-date" class="text-muted"></div>
+        </header>
+
+        <div id="content" class="page-container">
+            <!-- Dynamic content loaded here -->
+        </div>
+    </main>
+</div>
+
+<!-- Modals -->
+<!-- Modal Material -->
+<div class="modal-backdrop" id="modal-material" style="display:none">
+    <div class="modal modal-md">
+        <div class="modal-header">
+            <h3 id="modal-mat-title">Nouveau Matériau</h3>
+            <button class="modal-close" data-close="modal-material">×</button>
+        </div>
+        <form id="form-material" class="modal-body">
+            <input type="hidden" id="mat-id">
+            <div class="form-grid-2">
+                <div class="form-group">
+                    <label>Nom du Matériau *</label>
+                    <input type="text" id="mat-name" required placeholder="Ex: Bois de coffrage">
+                </div>
+                <div class="form-group">
+                    <label>Unité *</label>
+                    <input type="text" id="mat-unit" required placeholder="Ex: m², kg, unité">
+                </div>
+            </div>
+            <div class="form-grid-3">
+                <div class="form-group">
+                    <label>Prix Unitaire (MAD)</label>
+                    <input type="number" id="mat-price" min="0" step="0.01" value="0">
+                </div>
+                <div class="form-group" id="group-initial-stock">
+                    <label>Stock Initial</label>
+                    <input type="number" id="mat-qty" min="0" step="0.01" value="0">
+                </div>
+                <div class="form-group">
+                    <label>Seuil d'alerte</label>
+                    <input type="number" id="mat-low" min="0" value="10">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Image</label>
+                <input type="file" id="mat-image" accept="image/*">
+                <div id="mat-img-preview" class="mt-8" style="display:none">
+                    <img id="preview-img" style="max-height:100px; border:1px solid var(--border);">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-close="modal-material">Annuler</button>
+                <button type="submit" class="btn btn-primary">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Other modals ported from original... -->
+<!-- Scanner Modal -->
+<div class="modal-backdrop" id="modal-scanner" style="display:none">
+    <div class="modal modal-sm">
+        <div class="modal-header">
+            <h3>Scanner un Matériau</h3>
+            <button class="modal-close" data-close="modal-scanner">×</button>
+        </div>
+        <div class="modal-body">
+            <div id="qr-reader" style="width: 100%; border: 1px solid var(--border);"></div>
+            <p class="text-center text-muted" style="margin-top:10px; font-size:12px;">Scannez le code QR du matériau</p>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Stock Move -->
+<div class="modal-backdrop" id="modal-stock" style="display:none">
+    <div class="modal modal-sm">
+        <div class="modal-header">
+            <h3 id="modal-stock-title">Mouvement de Stock</h3>
+            <button class="modal-close" data-close="modal-stock">×</button>
+        </div>
+        <form id="form-stock" class="modal-body">
+            <input type="hidden" id="stock-mat-id">
+            <input type="hidden" id="stock-type">
+            <p id="stock-mat-info" class="fw-600 mb-16"></p>
+            <div class="form-group">
+                <label id="stock-label-qty">Quantité *</label>
+                <input type="number" id="stock-qty" min="0.01" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label>Note / Justification</label>
+                <input type="text" id="stock-note" placeholder="Ex: Livraison fournisseur, Perte...">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-close="modal-stock">Annuler</button>
+                <button type="submit" class="btn btn-primary">Confirmer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Production -->
+<div class="modal-backdrop" id="modal-production" style="display:none">
+    <div class="modal modal-lg">
+        <div class="modal-header">
+            <h3>Nouvelle Production</h3>
+            <button class="modal-close" data-close="modal-production">×</button>
+        </div>
+        <form id="form-production" class="modal-body">
+            <input type="hidden" id="prod-id">
+            <div class="form-group">
+                <label>Nom du Projet / Produit *</label>
+                <input type="text" id="prod-project" required placeholder="Ex: Pavés 6cm Gris">
+            </div>
+            <div class="section-label">Composition (Matières Premières)</div>
+            <div id="prod-items-container" style="display:flex; flex-direction:column; gap:10px;">
+                <!-- Dynamically added rows -->
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="prod-add-item-btn" onclick="addProdItemRow()" style="margin-top:10px;">+ Ajouter Matière</button>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-close="modal-production">Annuler</button>
+                <button type="submit" class="btn btn-primary">Lancer Production</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Client -->
+<div class="modal-backdrop" id="modal-client" style="display:none">
+    <div class="modal modal-md">
+        <div class="modal-header">
+            <h3 id="modal-client-title">Nouveau Client</h3>
+            <button class="modal-close" data-close="modal-client">×</button>
+        </div>
+        <form id="form-client" class="modal-body">
+            <input type="hidden" id="client-id">
+            <div class="form-group">
+                <label>Nom / Raison Sociale *</label>
+                <input type="text" id="client-name" required>
+            </div>
+            <div class="form-grid-2">
+                <div class="form-group">
+                    <label>Téléphone</label>
+                    <input type="text" id="client-phone">
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="client-email">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-close="modal-client">Annuler</button>
+                <button type="submit" class="btn btn-primary">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Sale -->
+<div class="modal-backdrop" id="modal-sale" style="display:none">
+    <div class="modal modal-md">
+        <div class="modal-header">
+            <h3>Nouvelle Vente</h3>
+            <button class="modal-close" data-close="modal-sale">×</button>
+        </div>
+        <form id="form-sale" class="modal-body">
+            <div class="form-group">
+                <label>Client *</label>
+                <select id="sale-client" required></select>
+            </div>
+            <div class="form-group">
+                <label>Montant Total (MAD) *</label>
+                <input type="number" id="sale-amount" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label>Statut</label>
+                <select id="sale-status">
+                    <option value="PAID">PAYÉ</option>
+                    <option value="PENDING">EN ATTENTE</option>
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-close="modal-sale">Annuler</button>
+                <button type="submit" class="btn btn-primary">Enregistrer Vente</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Expense -->
+<div class="modal-backdrop" id="modal-expense" style="display:none">
+    <div class="modal modal-md">
+        <div class="modal-header">
+            <h3>Nouvelle Dépense</h3>
+            <button class="modal-close" data-close="modal-expense">×</button>
+        </div>
+        <form id="form-expense" class="modal-body">
+            <div class="form-group">
+                <label>Catégorie *</label>
+                <select id="expense-category" required>
+                    <option value="Loyer">Loyer</option>
+                    <option value="Electricité/Eau">Electricité/Eau</option>
+                    <option value="Salaires">Salaires</option>
+                    <option value="Transport">Transport</option>
+                    <option value="Maintenance">Maintenance</option>
+                    <option value="Autre">Autre</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Montant (MAD) *</label>
+                <input type="number" id="expense-amount" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label>Note</label>
+                <input type="text" id="expense-note">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-close="modal-expense">Annuler</button>
+                <button type="submit" class="btn btn-primary">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Scan Result / Type Selection Modal -->
+<div class="modal-backdrop" id="modal-scan-choice" style="display:none">
+    <div class="modal modal-sm">
+        <div class="modal-header">
+            <h3>Mouvement de Stock</h3>
+            <button class="modal-close" data-close="modal-scan-choice">×</button>
+        </div>
+        <div class="modal-body text-center">
+            <h4 id="choice-mat-name" class="fw-600"></h4>
+            <p class="text-muted" style="margin: 10px 0 20px;">Choisissez le type d'opération :</p>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <button class="btn btn-secondary" style="flex-direction:column; padding: 20px; border-color: var(--green); color: var(--green);" id="btn-choice-in">
+                    <span style="font-size:24px;">📥</span><br>ENTRÉE (IN)
+                </button>
+                <button class="btn btn-secondary" style="flex-direction:column; padding: 20px; border-color: var(--danger); color: var(--danger);" id="btn-choice-out">
+                    <span style="font-size:24px;">📤</span><br>SORTIE (OUT)
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scripts -->
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="lib/jspdf.plugin.autotable.min.js"></script>
+<script src="lib/chart.umd.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
+<script src="lib/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="db.js"></script>
+<script src="renderer.js"></script>
+</body>
+</html>
